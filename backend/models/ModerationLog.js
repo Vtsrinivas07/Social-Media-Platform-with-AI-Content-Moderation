@@ -36,6 +36,10 @@ const moderationLogSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+    autoFlagged: {
+        type: Boolean,
+        default: false
+    },
     isError: {
         type: Boolean,
         default: false

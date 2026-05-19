@@ -10,7 +10,6 @@ const profileRoutes = require("./routes/profileRoutes");
 const searchRoutes = require("./routes/searchRoutes");
 const messageRoutes = require("./routes/messages");
 
-connectDB();
 const app = express();
 
 app.use(cors({
@@ -27,4 +26,23 @@ app.use("/api/search", searchRoutes);
 app.use("/api/messages", messageRoutes);
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Backend running on port ${PORT}`));
+
+const startServer = async () => {
+	await connectDB();
+
+	const server = app.listen(PORT, () => console.log(`Backend running on port ${PORT}`));
+
+	server.on("error", (error) => {
+		if (error.code === "EADDRINUSE") {
+			console.error(`Port ${PORT} is already in use. Stop the other process or set a different PORT.`);
+			return;
+		}
+
+		console.error("Failed to start backend server:", error);
+	});
+};
+
+startServer().catch((error) => {
+	console.error("Failed to start backend:", error);
+	process.exit(1);
+});

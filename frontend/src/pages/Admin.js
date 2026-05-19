@@ -6,6 +6,7 @@ export default function Admin({ theme, toggleTheme }) {
     const [activeTab, setActiveTab] = useState("logs");
     const [logs, setLogs] = useState([]);
     const [flaggedContent, setFlaggedContent] = useState([]);
+    const [selectedIds, setSelectedIds] = useState([]);
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
 
@@ -41,6 +42,34 @@ export default function Admin({ theme, toggleTheme }) {
             console.error("Failed to update status:", error);
         }
     };
+
+    const toggleSelect = (id) => {
+        setSelectedIds((prev) => {
+            if (prev.includes(id)) return prev.filter(x => x !== id);
+            return [...prev, id];
+        });
+    };
+
+    const selectAll = () => {
+        if (selectedIds.length === flaggedContent.length) {
+            setSelectedIds([]);
+        } else {
+            setSelectedIds(flaggedContent.map(p => p._id));
+        }
+    };
+
+    const bulkUpdate = async (newStatus) => {
+        if (selectedIds.length === 0) return;
+        try {
+            await api.patch(`/admin/content/bulk-status`, { ids: selectedIds, status: newStatus });
+            setSelectedIds([]);
+            fetchData();
+        } catch (error) {
+            console.error('Bulk update failed', error);
+        }
+    };
+
+    
 
     return (
         <div className="app-container">
@@ -126,34 +155,47 @@ export default function Admin({ theme, toggleTheme }) {
                                 {flaggedContent.length === 0 ? (
                                     <p>No flagged content</p>
                                 ) : (
-                                    flaggedContent.map((post) => (
-                                        <div key={post._id} className="flagged-item">
-                                            <div className="flagged-header">
-                                                <span className="username">@{post.userId?.username}</span>
-                                                <span className="date">
-                                                    {new Date(post.createdAt).toLocaleDateString()}
-                                                </span>
-                                            </div>
-                                            <p className="flagged-text">{post.text}</p>
-                                            {post.imageUrl && (
-                                                <img src={post.imageUrl} alt="Post" className="flagged-image" />
-                                            )}
-                                            <div className="flagged-actions">
-                                                <button
-                                                    onClick={() => handleStatusUpdate(post._id, "approved")}
-                                                    className="btn-approve"
-                                                >
-                                                    Approve
-                                                </button>
-                                                <button
-                                                    onClick={() => handleStatusUpdate(post._id, "rejected")}
-                                                    className="btn-reject"
-                                                >
-                                                    Reject
-                                                </button>
-                                            </div>
+                                    <div>
+                                        <div style={{ display: 'flex', gap: 8, marginBottom: 12, alignItems: 'center' }}>
+                                            <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                                <input type="checkbox" onChange={selectAll} checked={selectedIds.length === flaggedContent.length && flaggedContent.length > 0} />
+                                                Select all
+                                            </label>
+                                            <button className="btn-approve" onClick={() => bulkUpdate('approved')} disabled={selectedIds.length === 0}>Approve selected</button>
+                                            <button className="btn-reject" onClick={() => bulkUpdate('rejected')} disabled={selectedIds.length === 0}>Reject selected</button>
                                         </div>
-                                    ))
+                                        {flaggedContent.map((post) => (
+                                            <div key={post._id} className="flagged-item">
+                                                <div className="flagged-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                    <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                                                        <input type="checkbox" checked={selectedIds.includes(post._id)} onChange={() => toggleSelect(post._id)} />
+                                                        <span className="username">@{post.userId?.username}</span>
+                                                    </div>
+                                                    <span className="date">
+                                                        {new Date(post.createdAt).toLocaleDateString()}
+                                                    </span>
+                                                </div>
+                                                <p className="flagged-text">{post.text}</p>
+                                                {post.imageUrl && (
+                                                    <img src={post.imageUrl} alt="Post" className="flagged-image" />
+                                                )}
+                                                <div className="flagged-actions">
+                                                    <button
+                                                        onClick={() => handleStatusUpdate(post._id, "approved")}
+                                                        className="btn-approve"
+                                                    >
+                                                        Approve
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleStatusUpdate(post._id, "rejected")}
+                                                        className="btn-reject"
+                                                    >
+                                                        Reject
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
                                 )}
                             </div>
                         )}
@@ -185,7 +227,7 @@ export default function Admin({ theme, toggleTheme }) {
                                                             {log.decision}
                                                         </span>
                                                         {log.isError && (
-                                                            <span className="error-indicator" title="API Rate Limited - Fail-Safe Flagged">
+                                                            <span className="error-indicator" title="API error - Fail-safe flagged">
                                                                 ⚠️
                                                             </span>
                                                         )}
@@ -201,6 +243,7 @@ export default function Admin({ theme, toggleTheme }) {
                                 )}
                             </div>
                         )}
+                    
                     </div>
                 )}
             </div>

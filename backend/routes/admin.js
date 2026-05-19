@@ -3,7 +3,8 @@ const {
     getLogs,
     getFlaggedContent,
     updateContentStatus,
-    getStats
+    getStats,
+    bulkUpdateContentStatus
 } = require("../controllers/adminController");
 const auth = require("../middleware/auth");
 
@@ -23,5 +24,6 @@ router.get("/logs", getLogs);
 router.get("/flagged", getFlaggedContent);
 router.get("/stats", getStats);
 router.patch("/content/:id/status", updateContentStatus);
+router.patch("/content/bulk-status", bulkUpdateContentStatus);
 
 module.exports = router;

@@ -16,7 +16,14 @@ exports.createPost = async (req, res) => {
 
         // Moderate the text content
         const moderationResult = await moderateText(text);
-        const status = moderationResult.flagged ? "flagged" : "approved";
+
+        // Fail-closed policy: if moderation API errors, or the API flags the content,
+        // or any category score exceeds threshold, mark as "flagged" so admins review.
+        const FLAG_SCORE_THRESHOLD = parseFloat(process.env.MODERATION_FLAG_THRESHOLD) || 0.7;
+        const scores = moderationResult.category_scores || {};
+        const anyHighScore = Object.values(scores).some(s => typeof s === 'number' && s > FLAG_SCORE_THRESHOLD);
+        const isError = moderationResult.isError === true;
+        const status = (isError || moderationResult.flagged || anyHighScore) ? "flagged" : "approved";
 
         // Extract hashtags
         const hashtags = text.match(/#[\w\u0080-\uFFFF]+/g)?.map(tag => tag.slice(1).toLowerCase()) || [];
@@ -70,7 +77,10 @@ exports.createPost = async (req, res) => {
             decision: status,
             categories: moderationResult.categories,
             categoryScores: moderationResult.category_scores,
-            flagged: moderationResult.flagged,
+            // `flagged` reflects the final stored status (approved/flagged/rejected)
+            flagged: status === "flagged",
+            // preserve the original API flag for audit
+            autoFlagged: moderationResult.flagged,
             isError: moderationResult.isError || false
         });
 
@@ -142,7 +152,13 @@ exports.addComment = async (req, res) => {
 
         // Moderate the comment
         const moderationResult = await moderateText(text);
-        const status = moderationResult.flagged ? "flagged" : "approved";
+
+        // Apply same fail-closed policy for comments
+        const FLAG_SCORE_THRESHOLD = parseFloat(process.env.MODERATION_FLAG_THRESHOLD) || 0.7;
+        const scores = moderationResult.category_scores || {};
+        const anyHighScore = Object.values(scores).some(s => typeof s === 'number' && s > FLAG_SCORE_THRESHOLD);
+        const isError = moderationResult.isError === true;
+        const status = (isError || moderationResult.flagged || anyHighScore) ? "flagged" : "approved";
 
         // Find post and add comment
         const post = await Post.findById(id);
@@ -169,7 +185,9 @@ exports.addComment = async (req, res) => {
             decision: status,
             categories: moderationResult.categories,
             categoryScores: moderationResult.category_scores,
-            flagged: moderationResult.flagged,
+            // reflect final status in logs
+            flagged: status === "flagged",
+            autoFlagged: moderationResult.flagged,
             isError: moderationResult.isError || false
         });
 

@@ -67,6 +67,37 @@ exports.updateContentStatus = async (req, res) => {
 };
 
 /**
+ * Bulk update content status (admin only)
+ * Body: { ids: [postId,...], status: 'approved'|'flagged'|'rejected' }
+ */
+exports.bulkUpdateContentStatus = async (req, res) => {
+    try {
+        const { ids, status } = req.body;
+
+        if (!Array.isArray(ids) || ids.length === 0) {
+            return res.status(400).json({ error: "No ids provided" });
+        }
+
+        if (!["approved", "flagged", "rejected"].includes(status)) {
+            return res.status(400).json({ error: "Invalid status" });
+        }
+
+        // Update posts
+        const result = await Post.updateMany({ _id: { $in: ids } }, { status });
+
+        // Sync moderation logs for these content ids
+        await require("../models/ModerationLog").updateMany(
+            { contentId: { $in: ids } },
+            { decision: status, flagged: status === "flagged" }
+        );
+
+        res.json({ modifiedCount: result.modifiedCount || result.nModified || 0 });
+    } catch (error) {
+        res.status(500).json({ error: "Failed to bulk update status" });
+    }
+};
+
+/**
  * Get moderation statistics (admin only)
  */
 exports.getStats = async (req, res) => {
